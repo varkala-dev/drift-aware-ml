@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drift-Aware ML · Reconciliation Lab</title>
+  <style>
+:root {
+  color-scheme: light; background: #f3f6f6; color: #122d32;
+  font: 16px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --muted: #466067; --accent: #14636a; --line: #cddcdd;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 2rem, 57rem); margin: 2.5rem auto; }
+header { background: #122d32; color: #f4fbfb; border-radius: 1.25rem; padding: clamp(1.35rem, 5vw, 3rem); }
+header a { color: #96e1d7; }
+.eyebrow, .aside-heading { font: 700 .78rem/1.4 system-ui, sans-serif; letter-spacing: .09em; margin: 0; }
+.eyebrow { color: #99e2d8; }
+h1 { font-size: clamp(2.25rem, 7vw, 4.5rem); line-height: 1; margin: .55rem 0 .9rem; }
+.intro { font-size: 1.15rem; max-width: 37rem; color: #d6e8ea; }
+.panel { border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 4vw, 2rem); margin-top: 1rem; background: white; }
+.aside-heading { color: var(--accent); }
+h2 { margin: .35rem 0; font-size: clamp(1.25rem, 4vw, 1.65rem); line-height: 1.2; }
+.muted, .note { color: var(--muted); }
+.note, footer { font-size: .9rem; }
+.metrics { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); margin-bottom: 0; }
+.metrics div { background: #ecf5f5; border-radius: .65rem; padding: .9rem; }
+dt { font-size: .9rem; color: var(--muted); }
+dd { font-size: 1.5rem; margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+.controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+button, input { font: inherit; }
+button { color: #fff; background: var(--accent); border: 1px solid var(--accent); border-radius: .45rem; padding: .55rem .9rem; cursor: pointer; font-weight: 650; }
+button[aria-pressed="false"] { background: white; color: var(--accent); }
+button:hover { filter: brightness(.94); }
+:focus-visible { outline: .18rem solid #a65114; outline-offset: .15rem; }
+.status { font-weight: 700; color: #14636a; }
+.status.warning { color: #984211; }
+.legend { display: flex; gap: .5rem; justify-content: space-between; flex-wrap: wrap; color: var(--muted); font-size: .86rem; }
+#psi-results { list-style: none; padding: 0; margin: .75rem 0 1rem; }
+.psi-row { display: grid; align-items: center; grid-template-columns: 9rem 1fr 3.7rem; gap: .6rem; margin: .45rem 0; font-size: .9rem; }
+.psi-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: .8rem; background: #e8f0f2; border-radius: .6rem; }
+.fill { display: block; height: 100%; background: #237d83; border-radius: .6rem; }
+.fill.warning { background: #b75418; }
+.marker { position: absolute; border-left: 2px dashed #122d32; top: -.2rem; height: 1.2rem; }
+form { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
+label { display: grid; color: var(--muted); font-size: .9rem; gap: .25rem; }
+input { min-width: 0; width: 100%; padding: .5rem; border: 1px solid #809da1; border-radius: .45rem; background: white; color: #122d32; }
+form button { grid-column: 1 / -1; justify-self: start; }
+#score-result { font-weight: 700; }
+footer { color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  main { width: calc(100% - 1rem); margin-top: .5rem; }
+  .psi-row { grid-template-columns: 7rem 1fr 2.75rem; gap: .3rem; font-size: .8rem; }
+}
+
+</style>
+  
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">MLOPS PORTFOLIO / SYNTHETIC RECONCILIATION</p>
+    <h1>Drift-Aware ML</h1>
+    <p class="intro">Score a fictional event, then see what happens when the input distribution changes. The score and drift alert answer different questions.</p>
+    <p><strong>Prerecorded replay.</strong> Buttons display saved outputs of the seeded run. This page does not call an API or train a model.</p>
+  </header>
+  <section class="panel" aria-labelledby="holdout-title">
+    <div class="aside-heading">01 / MODEL QUALITY</div>
+    <h2 id="holdout-title">How did the model do on new data?</h2>
+    <p class="muted" id="holdout-copy">Loading seeded holdout results…</p>
+    <dl class="metrics">
+      <div><dt>Average precision</dt><dd id="ap">–</dd></div>
+      <div><dt>ROC AUC</dt><dd id="auc">–</dd></div>
+      <div><dt>Precision</dt><dd id="precision">–</dd></div>
+      <div><dt>Recall</dt><dd id="recall">–</dd></div>
+    </dl>
+  </section>
+  <section class="panel" aria-labelledby="monitor-title">
+    <div class="aside-heading">02 / UNLABELED MONITOR</div>
+    <h2 id="monitor-title">Did the inputs change?</h2>
+    <p class="muted">Compare saved outputs for a 256-event batch against the fixed reference. Longer bars mean more drift (log scale); values show raw PSI. The dashed mark is the alert threshold.</p>
+    <div class="controls" aria-label="Synthetic batch options">
+      <button id="stable" type="button" aria-pressed="true">Stable batch</button>
+      <button id="shifted" type="button" aria-pressed="false">Shifted batch</button>
+    </div>
+    <p id="monitor-status" class="status" role="status">Checking batch…</p>
+    <div class="legend"><span>Population Stability Index (PSI)</span><span id="threshold"></span></div>
+    <ul id="psi-results" aria-label="PSI by feature"></ul>
+    <p class="muted" id="window-checks"></p>
+    <p class="note">An alert is a reason to investigate input changes, not proof that accuracy dropped. No labels are used here.</p>
+  </section>
+  <section class="panel"><div class="aside-heading">03 / LIVE MODEL</div><h2>Want to score your own event?</h2><p>Run the FastAPI demo locally with the commands in the repository README.</p></section>
+  <footer><p id="artifact">Synthetic data only. No customer data or live decisions.</p></footer>
+</main>
+<script>
+const replay = {"/model-card": {"model_version": "synthetic-reconciliation-logistic-v1", "artifact_sha256": "bccdb1765638c3dbcb05e7041a91da4253beffec018332b6b071eb12ab2ef113", "report": {"demo_batches": {"shifted": {"alert": true, "flagged_features": ["amount_units", "quality_index"]}, "stable": {"alert": false, "flagged_features": []}}, "holdout": {"average_precision": 0.1370556517667266, "confusion": {"fn": 118, "fp": 789, "tn": 6983, "tp": 110}, "f2": 0.3036996134732192, "flag_rate": 0.112375, "positives": 228, "precision": 0.12235817575083426, "prevalence": 0.0285, "recall": 0.4824561403508772, "roc_auc": 0.8098769988532836, "rows": 8000, "score_threshold": 0.6705386925249722}, "monitor_checks": {"shifted": {"alert_rate": 1.0, "alerts": 100, "windows": 100}, "stable": {"alert_rate": 0.07, "alerts": 7, "windows": 100}}}}, "/demo/batches/stable": {"alert": false, "window_size": 256, "psi_threshold": 0.08189911147433553, "features": [{"feature": "amount_units", "psi": 0.02242, "alert": false, "reference_shares": [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], "batch_shares": [0.1015, 0.0862, 0.113, 0.0939, 0.0824, 0.113, 0.0862, 0.0862, 0.1322, 0.1054]}, {"feature": "account_age_days", "psi": 0.026759, "alert": false, "reference_shares": [0.0998, 0.0996, 0.099, 0.1011, 0.0998, 0.1005, 0.0989, 0.1004, 0.1007, 0.1002], "batch_shares": [0.09, 0.1207, 0.0939, 0.1284, 0.1015, 0.0709, 0.0862, 0.09, 0.113, 0.1054]}, {"feature": "events_last_day", "psi": 0.008942, "alert": false, "reference_shares": [0.0416, 0.1279, 0.2008, 0.2271, 0.1781, 0.1194, 0.1051], "batch_shares": [0.052, 0.1368, 0.1985, 0.2023, 0.1908, 0.106, 0.1137]}, {"feature": "quality_index", "psi": 0.009248, "alert": false, "reference_shares": [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], "batch_shares": [0.1092, 0.0939, 0.0977, 0.09, 0.0824, 0.1015, 0.1169, 0.1015, 0.1092, 0.0977]}]}, "/demo/batches/shifted": {"alert": true, "window_size": 256, "psi_threshold": 0.08189911147433553, "features": [{"feature": "amount_units", "psi": 1.048661, "alert": true, "reference_shares": [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], "batch_shares": [0.0096, 0.0326, 0.0364, 0.0287, 0.0441, 0.0594, 0.067, 0.1169, 0.1743, 0.431]}, {"feature": "account_age_days", "psi": 0.043196, "alert": false, "reference_shares": [0.0998, 0.0996, 0.099, 0.1011, 0.0998, 0.1005, 0.0989, 0.1004, 0.1007, 0.1002], "batch_shares": [0.1054, 0.09, 0.0977, 0.1322, 0.1245, 0.1015, 0.0556, 0.0977, 0.0862, 0.1092]}, {"feature": "events_last_day", "psi": 0.023011, "alert": false, "reference_shares": [0.0416, 0.1279, 0.2008, 0.2271, 0.1781, 0.1194, 0.1051], "batch_shares": [0.0405, 0.1021, 0.2486, 0.2293, 0.1599, 0.1329, 0.0867]}, {"feature": "quality_index", "psi": 2.940143, "alert": true, "reference_shares": [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], "batch_shares": [0.749, 0.1284, 0.0326, 0.0402, 0.0096, 0.0172, 0.0096, 0.0057, 0.0019, 0.0057]}]}};
+const byId = id => document.getElementById(id);
+const percent = value => (100 * value).toFixed(1) + "%";
+const number = value => value.toFixed(3);
+const names = {
+  amount_units: "Amount",
+  account_age_days: "Account age",
+  events_last_day: "Daily events",
+  quality_index: "Quality index"
+};
+
+async function asJson(path, options) {
+  if (typeof replay !== 'undefined') {
+    if (Object.hasOwn(replay, path)) return replay[path];
+    throw new Error('Live API not available in the replay');
+  }
+  const response = await fetch(path, options);
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  return response.json();
+}
+
+async function showCard() {
+  try {
+    const data = await asJson("/model-card");
+    const h = data.report.holdout;
+    const stable = data.report.monitor_checks.stable;
+    const shifted = data.report.monitor_checks.shifted;
+    byId("holdout-copy").textContent = h.rows.toLocaleString() + " untouched holdout rows · " +
+      percent(h.prevalence) + " positive · threshold selected on validation, not holdout";
+    byId("ap").textContent = number(h.average_precision);
+    byId("auc").textContent = number(h.roc_auc);
+    byId("precision").textContent = percent(h.precision);
+    byId("recall").textContent = percent(h.recall);
+    byId("window-checks").textContent = "Independent synthetic check: " + stable.alerts + "/" + stable.windows +
+      " stable windows alerted; " + shifted.alerts + "/" + shifted.windows + " shifted windows alerted.";
+    byId("artifact").textContent = data.model_version + " · SHA-256 " + data.artifact_sha256.slice(0, 12) +
+      " · Synthetic data only.";
+  } catch (error) {
+    byId("holdout-copy").textContent = "Holdout report unavailable (" + error.message + ").";
+  }
+}
+
+let selection = 0;
+async function showBatch(scenario) {
+  const requestNumber = ++selection;
+  const status = byId("monitor-status");
+  status.textContent = "Checking " + scenario + " batch…";
+  status.className = "status";
+  byId("psi-results").replaceChildren();
+  byId("threshold").textContent = "";
+  for (const name of ["stable", "shifted"]) {
+    byId(name).setAttribute("aria-pressed", String(name === scenario));
+  }
+  try {
+    const batch = await asJson("/demo/batches/" + scenario);
+    if (requestNumber !== selection) return;
+    const flagged = batch.features.filter(row => row.alert).map(row => names[row.feature]);
+    status.textContent = batch.alert ? "Alert: " + flagged.join(" and ") + " shifted." : "No drift alert for this batch.";
+    if (batch.alert) status.classList.add("warning");
+    byId("threshold").textContent = "Threshold: " + number(batch.psi_threshold);
+    const scaled = psi => Math.log1p(20 * Math.max(0, psi)) / Math.log1p(20 * 4);
+    for (const row of batch.features) {
+      const item = document.createElement("li");
+      item.className = "psi-row";
+      const label = document.createElement("span");
+      label.textContent = names[row.feature];
+      const track = document.createElement("span");
+      track.className = "track";
+      track.setAttribute("aria-hidden", "true");
+      const fill = document.createElement("span");
+      fill.className = row.alert ? "fill warning" : "fill";
+      fill.style.width = percent(scaled(row.psi));
+      const marker = document.createElement("span");
+      marker.className = "marker";
+      marker.style.left = percent(scaled(batch.psi_threshold));
+      track.append(fill, marker);
+      const value = document.createElement("strong");
+      value.textContent = number(row.psi);
+      item.append(label, track, value);
+      byId("psi-results").append(item);
+    }
+  } catch (error) {
+    if (requestNumber === selection) status.textContent = "Batch request failed (" + error.message + ").";
+  }
+}
+
+for (const scenario of ["stable", "shifted"]) {
+  byId(scenario).addEventListener("click", () => showBatch(scenario));
+}
+byId("score-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button");
+  const result = byId("score-result");
+  const values = Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, Number(value)]));
+  button.disabled = true;
+  result.textContent = "Scoring…";
+  try {
+    const response = await asJson("/predict", {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(values)
+    });
+    result.textContent = (response.flag_for_review ? "Flagged for review" : "Not flagged") +
+      " · score " + number(response.review_score) + " · threshold " + number(response.threshold);
+  } catch (error) {
+    result.textContent = "Could not score the event (" + error.message + "). Check the inputs and try again.";
+  } finally {
+    button.disabled = false;
+  }
+});
+showCard();
+showBatch("stable");
+
+</script>
+</body>
+</html>

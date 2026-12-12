@@ -1,0 +1,47 @@
+{
+  "holdout": {
+    "rows": 8000,
+    "positives": 228,
+    "prevalence": 0.0285,
+    "score_threshold": 0.6705386925249722,
+    "flag_rate": 0.112375,
+    "average_precision": 0.1370556517667266,
+    "roc_auc": 0.8098769988532836,
+    "precision": 0.12235817575083426,
+    "recall": 0.4824561403508772,
+    "f2": 0.3036996134732192,
+    "confusion": {
+      "tn": 6983,
+      "fp": 789,
+      "fn": 118,
+      "tp": 110
+    }
+  },
+  "monitor_checks": {
+    "stable": {
+      "alerts": 7,
+      "windows": 100,
+      "alert_rate": 0.07
+    },
+    "shifted": {
+      "alerts": 100,
+      "windows": 100,
+      "alert_rate": 1.0
+    }
+  },
+  "demo_batches": {
+    "stable": {
+      "alert": false,
+      "flagged_features": []
+    },
+    "shifted": {
+      "alert": true,
+      "flagged_features": [
+        "amount_units",
+        "quality_index"
+      ]
+    }
+  },
+  "artifact_sha256": "bccdb1765638c3dbcb05e7041a91da4253beffec018332b6b071eb12ab2ef113",
+  "monitor_psi_threshold": 0.08189911147433553
+}

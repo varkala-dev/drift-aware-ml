@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drift-Aware ML · Reconciliation Lab</title>
+  <link rel="stylesheet" href="/assets/demo.css">
+  <script defer src="/assets/demo.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">MLOPS PORTFOLIO / SYNTHETIC RECONCILIATION</p>
+    <h1>Drift-Aware ML</h1>
+    <p class="intro">Score a fictional event, then see what happens when the input distribution changes. The score and drift alert answer different questions.</p>
+    <a href="/docs">Explore the API ↗</a>
+  </header>
+  <section class="panel" aria-labelledby="holdout-title">
+    <div class="aside-heading">01 / MODEL QUALITY</div>
+    <h2 id="holdout-title">How did the model do on new data?</h2>
+    <p class="muted" id="holdout-copy">Loading seeded holdout results…</p>
+    <dl class="metrics">
+      <div><dt>Average precision</dt><dd id="ap">–</dd></div>
+      <div><dt>ROC AUC</dt><dd id="auc">–</dd></div>
+      <div><dt>Precision</dt><dd id="precision">–</dd></div>
+      <div><dt>Recall</dt><dd id="recall">–</dd></div>
+    </dl>
+  </section>
+  <section class="panel" aria-labelledby="monitor-title">
+    <div class="aside-heading">02 / UNLABELED MONITOR</div>
+    <h2 id="monitor-title">Did the inputs change?</h2>
+    <p class="muted">Run one 256-event batch against the fixed reference. Longer bars mean more drift (log scale); values show raw PSI. The dashed mark is the alert threshold.</p>
+    <div class="controls" aria-label="Synthetic batch options">
+      <button id="stable" type="button" aria-pressed="true">Stable batch</button>
+      <button id="shifted" type="button" aria-pressed="false">Shifted batch</button>
+    </div>
+    <p id="monitor-status" class="status" role="status">Checking batch…</p>
+    <div class="legend"><span>Population Stability Index (PSI)</span><span id="threshold"></span></div>
+    <ul id="psi-results" aria-label="PSI by feature"></ul>
+    <p class="muted" id="window-checks"></p>
+    <p class="note">An alert is a reason to investigate input changes, not proof that accuracy dropped. No labels are used here.</p>
+  </section>
+  <section class="panel" aria-labelledby="score-title">
+    <div class="aside-heading">03 / ONLINE SCORING</div>
+    <h2 id="score-title">Would one event be flagged for review?</h2>
+    <p class="muted">Change any input to call the same scoring endpoint you see in the API docs.</p>
+    <form id="score-form">
+      <label>Amount (fictional units)<input type="number" name="amount_units" min="0" max="1000000" step="any" value="56" required></label>
+      <label>Account age (days)<input type="number" name="account_age_days" min="0" max="36500" step="1" value="380" required></label>
+      <label>Events in the last day<input type="number" name="events_last_day" min="0" max="10000" step="1" value="4" required></label>
+      <label>Quality index (0–1)<input type="number" name="quality_index" min="0" max="1" step="any" value="0.68" required></label>
+      <button type="submit">Score this event</button>
+    </form>
+    <p id="score-result" role="status"></p>
+    <p class="note">The class-weighted score is not a calibrated probability and isn’t for real decisions.</p>
+  </section>
+  <footer><p id="artifact">Synthetic data only. No customer data or live decisions.</p></footer>
+</main>
+</body>
+</html>
